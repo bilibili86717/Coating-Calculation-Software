@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5">
+  <title>轨道车油漆定额计算器</title>
+  <meta name="description" content="快速、准确地计算轨道车油漆用量，帮助您合理规划预算和采购">
+  <meta name="theme-color" content="#3b82f6">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect fill='%233b82f6' width='512' height='512' rx='80'/><text x='256' y='320' font-size='280' text-anchor='middle' fill='white'>🎨</text></svg>">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#3b82f6',
+            secondary: '#64748b',
+            accent: '#f97316',
+            neutral: '#f1f5f9',
+          },
+          fontFamily: {
+            inter: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      }
+    }
+  </script>
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .content-auto {
+        content-visibility: auto;
+      }
+      .shadow-soft {
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+      }
+      .transition-height {
+        transition: max-height 0.5s ease-in-out;
+      }
+    }
+    /* 优化移动端触摸体验 */
+    input, select, button, label {
+      min-height: 44px;
+    }
+    /* PWA安装提示样式 */
+    .pwa-install-btn {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      left: 16px;
+      z-index: 1000;
+    }
+    @media (min-width: 768px) {
+      .pwa-install-btn {
+        left: auto;
+        width: auto;
+      }
+    }
+    @keyframes pulse-badge {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .pwa-badge {
+      animation: pulse-badge 2s infinite;
+    }
+    /* 优化滚动 */
+    html {
+      scroll-behavior: smooth;
+    }
+    /* 防止iOS缩放 */
+    input[type="number"] {
+      font-size: 16px;
+    }
+    /* 包装列表优化移动端显示 */
+    @media (max-width: 640px) {
+      .package-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+      }
+    }
+  </style>
+</head>
+<body class="font-inter bg-gradient-to-b from-gray-50 to-gray-100 min-h-screen">
+  <!-- PWA安装按钮 -->
+  <div id="pwa-install-container" class="pwa-install-btn hidden">
+    <button id="pwa-install-btn" class="w-full md:w-auto bg-accent hover:bg-orange-600 text-white font-medium py-3 px-6 rounded-full shadow-lg flex items-center justify-center gap-2 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]">
+      <i class="fa fa-download"></i>
+      <span>安装应用到桌面</span>
+    </button>
+  </div>
+
+  <div class="container mx-auto px-4 py-6 md:py-10 max-w-5xl">
+    <!-- 标题区域 -->
+    <header class="text-center mb-6 md:mb-8">
+      <h1 class="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-800 mb-2 md:mb-3">
+        <i class="fa fa-paint-brush text-primary mr-2"></i>轨道车油漆定额计算器
+      </h1>
+      <p class="text-gray-600 text-sm md:text-base px-2">快速、准确地计算轨道车油漆用量，帮助您合理规划预算和采购</p>
+    </header>
+
+    <!-- 主计算器卡片 -->
+    <div class="bg-white rounded-2xl shadow-soft overflow-hidden transition-all duration-300 hover:shadow-xl">
+      <!-- 移动端Tab切换 -->
+      <div class="flex md:hidden border-b border-gray-200">
+        <button id="tab-form" class="flex-1 py-3 px-4 text-sm font-medium text-primary bg-blue-50 border-b-2 border-primary">
+          <i class="fa fa-edit mr-1"></i>输入参数
+        </button>
+        <button id="tab-result" class="flex-1 py-3 px-4 text-sm font-medium text-gray-500 hover:text-gray-700">
+          <i class="fa fa-check-square-o mr-1"></i>查看结果
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-6 md:p-8">
+        <!-- 表单和结果区域 -->
+        <div class="flex flex-col md:flex-row gap-6 md:gap-8">
+          <!-- 左侧表单区域 -->
+          <div id="form-section" class="md:w-7/12 md:block">
+            <h2 class="text-lg sm:text-xl font-semibold text-gray-800 mb-4 md:mb-6 flex items-center">
+              <i class="fa fa-calculator text-primary mr-2"></i>计算参数
+            </h2>
+            
+            <form id="paint-calculator-form" class="space-y-4 md:space-y-5">
+              <!-- 面积输入 -->
+              <div class="space-y-2">
+                <label for="area" class="block text-sm font-medium text-gray-700">
+                  <i class="fa fa-arrows-alt text-primary mr-1"></i>涂刷面积 (平方米)
+                </label>
+                <div class="relative">
+                  <input type="number" id="area" name="area" min="0" step="0.01" required
+                    class="w-full px-4 py-3 sm:py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all duration-200 outline-none"
+                    placeholder="请输入需要涂刷的面积">
+                  <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-gray-500">
+                    m²
+                  </div>
+                </div>
+              </div>
+
+              <!-- 表面类型 -->
+              <div class="space-y-2">
+                <label for="surface-type" class="block text-sm font-medium text-gray-700">
+                  <i class="fa fa-th text-primary mr-1"></i>表面类型
+                </label>
+                <select id="surface-type" name="surface-type" required
+                  class="w-full px-4 py-3 sm:py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all duration-200 outline-none appearance-none bg-white cursor-pointer">
+                  <option value="" disabled selected>请选择表面类型</option>
+                  <option value="smooth">光滑表面 (金属、玻璃)</option>
+                  <option value="normal">普通表面 (石膏板、乳胶漆墙面)</option>
+                  <option value="rough">粗糙表面 (红砖、水泥墙)</option>
+                  <option value="porous">多孔表面 (木材、石膏)</option>
+                  <option value="metal">金属表面 (轨道车专用)</option>
+                  <option value="fiberglass">玻璃钢表面 (轨道车专用)</option>
+                </select>
+              </div>
+
+              <!-- 涂刷层数 -->
+              <div class="space-y-2">
+                <label for="coats" class="block text-sm font-medium text-gray-700">
+                  <i class="fa fa-layer-group text-primary mr-1"></i>涂刷层数
+                </label>
+                <input type="number" id="coats" name="coats" min="1" max="5" value="2"
+                  class="w-full px-4 py-3 sm:py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all duration-200 outline-none"
+                  placeholder="请输入涂刷层数">
+                <p class="text-xs text-gray-500">通常轨道车表面需要2-3层</p>
+              </div>
+
+              <!-- 油漆类型 -->
+              <div class="space-y-2">
+                <label class="block text-sm font-medium text-gray-700">
+                  <i class="fa fa-tint text-primary mr-1"></i>油漆类型
+                </label>
+                <div class="grid grid-cols-2 gap-3">
+                  <label class="flex items-center p-3 sm:p-3 border-2 border-gray-200 rounded-xl cursor-pointer hover:bg-gray-50 transition-colors has-[:checked]:border-primary has-[:checked]:bg-blue-50/50">
+                    <input type="radio" name="paint-type" value="water-based" class="h-5 w-5 text-primary focus:ring-primary border-gray-300" checked>
+                    <span class="ml-2 text-sm text-gray-700">水性漆</span>
+                  </label>
+                  <label class="flex items-center p-3 sm:p-3 border-2 border-gray-200 rounded-xl cursor-pointer hover:bg-gray-50 transition-colors has-[:checked]:border-primary has-[:checked]:bg-blue-50/50">
+                    <input type="radio" name="paint-type" value="oil-based" class="h-5 w-5 text-primary focus:ring-primary border-gray-300">
+                    <span class="ml-2 text-sm text-gray-700">油性漆</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- 施工工艺 -->
+              <div class="space-y-2">
+                <label for="application-method" class="block text-sm font-medium text-gray-700">
+                  <i class="fa fa-wrench text-primary mr-1"></i>施工工艺
+                </label>
+                <select id="application-method" name="application-method"
+                  class="w-full px-4 py-3 sm:py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all duration-200 outline-none appearance-none bg-white cursor-pointer">
+                  <option value="brush">刷涂</option>
+                  <option value="roller">滚涂</option>
+                  <option value="spray">喷涂</option>
+                </select>
+              </div>
+
+              <!-- 损耗系数 -->
+              <div class="space-y-2">
+                <label for="waste-factor" class="block text-sm font-medium text-gray-700">
+                  <i class="fa fa-percent text-primary mr-1"></i>损耗系数 (%)
+                </label>
+                <div class="relative">
+                  <input type="number" id="waste-factor" name="waste-factor" min="0" max="50" value="10" step="0.1"
+                    class="w-full px-4 py-3 sm:py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all duration-200 outline-none"
+                    placeholder="请输入损耗系数">
+                  <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-gray-500">
+                    %
+                  </div>
+                </div>
+                <p class="text-xs text-gray-500">喷涂施工损耗较大，刷涂和滚涂损耗较小</p>
+              </div>
+
+              <!-- 计算按钮 -->
+              <button type="submit" class="w-full bg-primary hover:bg-primary/90 text-white font-medium py-3 sm:py-3 px-4 rounded-xl transition-all duration-200 transform hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center text-base">
+                <i class="fa fa-calculator mr-2"></i>计算油漆用量
+              </button>
+            </form>
+          </div>
+
+          <!-- 右侧结果区域 -->
+          <div id="result-section" class="md:w-5/12 md:block hidden">
+            <div id="result-container" class="bg-neutral rounded-xl p-4 sm:p-6">
+              <h2 class="text-lg sm:text-xl font-semibold text-gray-800 mb-4 md:mb-6 flex items-center">
+                <i class="fa fa-clipboard-check text-primary mr-2"></i>计算结果
+              </h2>
+              
+              <div id="empty-state" class="text-center py-8 sm:py-10">
+                <div class="text-gray-300 text-5xl mb-4">
+                  <i class="fa fa-paint-brush"></i>
+                </div>
+                <p class="text-gray-500 text-sm">请填写左侧参数并点击"计算油漆用量"</p>
+              </div>
+              
+              <div id="result-content" class="space-y-4 hidden">
+                <!-- 总油漆用量卡片 -->
+                <div class="bg-white rounded-xl p-4 sm:p-5 shadow-sm">
+                  <div class="flex justify-between items-center mb-3">
+                    <span class="text-sm text-gray-600">总油漆用量</span>
+                    <span class="text-2xl sm:text-3xl font-bold text-primary" id="total-paint-result">-</span>
+                  </div>
+                  <div class="w-full bg-gray-200 rounded-full h-2.5 sm:h-3">
+                    <div id="paint-progress" class="bg-primary h-2.5 sm:h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+                  </div>
+                </div>
+                
+                <!-- 理论用量和损耗量 -->
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="bg-white rounded-xl p-4 shadow-sm">
+                    <p class="text-xs text-gray-500 mb-1">理论用量</p>
+                    <p class="text-lg sm:text-xl font-semibold text-gray-800" id="theoretical-result">-</p>
+                  </div>
+                  <div class="bg-white rounded-xl p-4 shadow-sm">
+                    <p class="text-xs text-gray-500 mb-1">损耗量</p>
+                    <p class="text-lg sm:text-xl font-semibold text-gray-800" id="waste-result">-</p>
+                  </div>
+                </div>
+                
+                <!-- 推荐购买规格 -->
+                <div class="bg-white rounded-xl p-4 shadow-sm">
+                  <h3 class="text-sm font-medium text-gray-700 mb-3">推荐购买规格</h3>
+                  <ul id="recommended-packages" class="space-y-2 text-sm">
+                    <!-- 结果将在这里动态生成 -->
+                  </ul>
+                </div>
+
+                <!-- 导出按钮区域 -->
+                <div class="bg-white rounded-xl p-4 shadow-sm">
+                  <h3 class="text-sm font-medium text-gray-700 mb-3">导出报告</h3>
+                  <div class="grid grid-cols-2 gap-2 sm:gap-3">
+                    <button id="export-word-btn" class="flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 bg-green-600 hover:bg-green-700 text-white text-sm rounded-xl transition-colors touch-manipulation">
+                      <i class="fa fa-file-word-o text-base"></i>
+                      <span>导出Word</span>
+                    </button>
+                    <button id="export-pdf-btn" class="flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 bg-red-600 hover:bg-red-700 text-white text-sm rounded-xl transition-colors touch-manipulation">
+                      <i class="fa fa-file-pdf-o text-base"></i>
+                      <span>导出PDF</span>
+                    </button>
+                  </div>
+                </div>
+                
+                <!-- 小贴士 -->
+                <div class="pt-4 border-t border-gray-200">
+                  <h3 class="text-sm font-medium text-gray-700 mb-3">小贴士</h3>
+                  <ul class="space-y-2 text-xs text-gray-600">
+                    <li class="flex items-start">
+                      <i class="fa fa-info-circle text-primary mt-0.5 mr-2 flex-shrink-0"></i>
+                      <span>实际用量可能因施工方法、表面状况等因素有所不同</span>
+                    </li>
+                    <li class="flex items-start">
+                      <i class="fa fa-info-circle text-primary mt-0.5 mr-2 flex-shrink-0"></i>
+                      <span>建议多准备10%的油漆，以备修补或二次涂刷使用</span>
+                    </li>
+                  </ul>
+                </div>
+                
+                <!-- 重新计算按钮 -->
+                <button id="recalculate-btn" class="w-full mt-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-3 px-4 rounded-xl transition-all duration-200 flex items-center justify-center text-sm sm:text-base touch-manipulation">
+                  <i class="fa fa-refresh mr-2"></i>重新计算
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 参考信息卡片 -->
+    <div class="mt-6 md:mt-8 bg-white rounded-2xl shadow-soft p-4 sm:p-6 md:p-8">
+      <h2 class="text-lg sm:text-xl font-semibold text-gray-800 mb-4 flex items-center">
+        <i class="fa fa-book text-primary mr-2"></i>油漆知识参考
+      </h2>
+      
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="space-y-3">
+          <h3 class="font-medium text-gray-800 text-sm sm:text-base">常见表面类型的油漆覆盖率</h3>
+          <ul class="space-y-2 text-xs sm:text-sm text-gray-600">
+            <li class="flex flex-col sm:flex-row sm:justify-between sm:items-center py-1 border-b border-gray-100 package-item">
+              <span>光滑表面 (金属、玻璃)</span>
+              <span class="font-medium text-primary text-right">12-14m²/升/层</span>
+            </li>
+            <li class="flex flex-col sm:flex-row sm:justify-between sm:items-center py-1 border-b border-gray-100 package-item">
+              <span>普通表面 (石膏板、乳胶漆墙面)</span>
+              <span class="font-medium text-primary text-right">10-12m²/升/层</span>
+            </li>
+            <li class="flex flex-col sm:flex-row sm:justify-between sm:items-center py-1 border-b border-gray-100 package-item">
+              <span>粗糙表面 (红砖、水泥墙)</span>
+              <span class="font-medium text-primary text-right">8-10m²/升/层</span>
+            </li>
+            <li class="flex flex-col sm:flex-row sm:justify-between sm:items-center py-1 border-b border-gray-100 package-item">
+              <span>多孔表面 (木材、石膏)</span>
+              <span class="font-medium text-primary text-right">6-8m²/升/层</span>
+            </li>
+            <li class="flex flex-col sm:flex-row sm:justify-between sm:items-center py-1 border-b border-gray-100 package-item">
+              <span class="font-medium">金属表面 (轨道车专用)</span>
+              <span class="font-medium text-primary text-right">10-12m²/升/层</span>
+            </li>
+            <li class="flex flex-col sm:flex-row sm:justify-between sm:items-center py-1 package-item">
+              <span class="font-medium">玻璃钢表面 (轨道车专用)</span>
+              <span class="font-medium text-primary text-right">9-11m²/升/层</span>
+            </li>
+          </ul>
+        </div>
+        
+        <div class="space-y-4">
+          <div>
+            <h3 class="font-medium text-gray-800 text-sm sm:text-base mb-2">不同施工方式的损耗系数</h3>
+            <div class="grid grid-cols-3 gap-2 sm:gap-3">
+              <div class="bg-gray-50 rounded-lg p-3 text-center">
+                <p class="text-xs text-gray-500 mb-1">刷涂</p>
+                <p class="font-semibold text-primary">5-8%</p>
+              </div>
+              <div class="bg-gray-50 rounded-lg p-3 text-center">
+                <p class="text-xs text-gray-500 mb-1">滚涂</p>
+                <p class="font-semibold text-primary">8-12%</p>
+              </div>
+              <div class="bg-gray-50 rounded-lg p-3 text-center">
+                <p class="text-xs text-gray-500 mb-1">喷涂</p>
+                <p class="font-semibold text-primary">15-30%</p>
+              </div>
+            </div>
+          </div>
+          
+          <div>
+            <h3 class="font-medium text-gray-800 text-sm sm:text-base mb-2">油漆类型特点</h3>
+            <ul class="space-y-2 text-xs sm:text-sm text-gray-600">
+              <li class="flex items-start bg-green-50 rounded-lg p-3">
+                <i class="fa fa-check-circle text-green-500 mt-0.5 mr-2 flex-shrink-0"></i>
+                <span><span class="font-medium text-green-700">水性漆：</span>环保、干燥快、易清洗，适合室内使用</span>
+              </li>
+              <li class="flex items-start bg-orange-50 rounded-lg p-3">
+                <i class="fa fa-check-circle text-orange-500 mt-0.5 mr-2 flex-shrink-0"></i>
+                <span><span class="font-medium text-orange-700">油性漆：</span>覆盖力强、耐久性好，适合室外和高磨损区域</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 页脚 -->
+    <footer class="mt-8 md:mt-12 text-center text-gray-500 text-xs sm:text-sm py-4">
+      <p>© 2025 轨道车油漆定额计算器 | 程序作者：韩东 | 联系方式：18640365119</p>
+    </footer>
+  </div>
+
+  <script>
+    // 存储当前计算结果
+    let currentCalculationResult = null;
+
+    // PWA安装相关
+    let deferredPrompt = null;
+
+    // 移动端Tab切换
+    const tabForm = document.getElementById('tab-form');
+    const tabResult = document.getElementById('tab-result');
+    const formSection = document.getElementById('form-section');
+    const resultSection = document.getElementById('result-section');
+
+    function showFormTab() {
+      tabForm.classList.add('text-primary', 'bg-blue-50', 'border-b-2', 'border-primary');
+      tabForm.classList.remove('text-gray-500');
+      tabResult.classList.remove('text-primary', 'bg-blue-50', 'border-b-2', 'border-primary');
+      tabResult.classList.add('text-gray-500');
+      formSection.classList.remove('hidden');
+      resultSection.classList.add('hidden');
+    }
+
+    function showResultTab() {
+      tabResult.classList.add('text-primary', 'bg-blue-50', 'border-b-2', 'border-primary');
+      tabResult.classList.remove('text-gray-500');
+      tabForm.classList.remove('text-primary', 'bg-blue-50', 'border-b-2', 'border-primary');
+      tabForm.classList.add('text-gray-500');
+      resultSection.classList.remove('hidden');
+      formSection.classList.add('hidden');
+    }
+
+    tabForm.addEventListener('click', showFormTab);
+    tabResult.addEventListener('click', showResultTab);
+
+    // 页面加载完成后执行
+    document.addEventListener('DOMContentLoaded', function() {
+      const form = document.getElementById('paint-calculator-form');
+      const emptyState = document.getElementById('empty-state');
+      const resultContent = document.getElementById('result-content');
+      const recalculateBtn = document.getElementById('recalculate-btn');
+      const paintProgress = document.getElementById('paint-progress');
+      const exportWordBtn = document.getElementById('export-word-btn');
+      const exportPdfBtn = document.getElementById('export-pdf-btn');
+      
+      // 注册Service Worker
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js')
+          .then(reg => console.log('Service Worker注册成功'))
+          .catch(err => console.log('Service Worker注册失败:', err));
+      }
+
+      // PWA安装提示
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        document.getElementById('pwa-install-container').classList.remove('hidden');
+      });
+
+      document.getElementById('pwa-install-btn').addEventListener('click', async () => {
+        if (deferredPrompt) {
+          deferredPrompt.prompt();
+          const { outcome } = await deferredPrompt.userChoice;
+          if (outcome === 'accepted') {
+            document.getElementById('pwa-install-container').classList.add('hidden');
+          }
+          deferredPrompt = null;
+        }
+      });
+
+      window.addEventListener('appinstalled', () => {
+        document.getElementById('pwa-install-container').classList.add('hidden');
+      });
+
+      // 损耗系数输入框标记用户是否手动修改
+      document.getElementById('waste-factor').addEventListener('input', function() {
+        this.dataset.userModified = 'true';
+      });
+      
+      form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        calculatePaint();
+      });
+
+      // 导出按钮事件
+      exportWordBtn.addEventListener('click', exportToWord);
+      exportPdfBtn.addEventListener('click', exportToPDF);
+      
+      // 重新计算按钮事件
+      recalculateBtn.addEventListener('click', function() {
+        form.scrollIntoView({ behavior: 'smooth' });
+        setTimeout(() => {
+          emptyState.classList.remove('hidden');
+          resultContent.classList.add('hidden');
+          paintProgress.style.width = '0%';
+        }, 300);
+      });
+      
+      // 计算油漆用量
+      function calculatePaint() {
+        const area = parseFloat(document.getElementById('area').value);
+        const surfaceType = document.getElementById('surface-type').value;
+        const coats = parseInt(document.getElementById('coats').value);
+        const paintType = document.querySelector('input[name="paint-type"]:checked').value;
+        const applicationMethod = document.getElementById('application-method').value;
+        const wasteFactor = parseFloat(document.getElementById('waste-factor').value) / 100;
+
+        const methodWasteFactors = {
+          'brush': 8,
+          'roller': 10,
+          'spray': 20
+        };
+        const wasteFactorInput = document.getElementById('waste-factor');
+        if (!wasteFactorInput.dataset.userModified) {
+          wasteFactorInput.value = methodWasteFactors[applicationMethod];
+        }
+
+        let coverageRate;
+        switch(surfaceType) {
+          case 'smooth':
+            coverageRate = paintType === 'water-based' ? 13 : 14;
+            break;
+          case 'normal':
+            coverageRate = paintType === 'water-based' ? 11 : 12;
+            break;
+          case 'rough':
+            coverageRate = paintType === 'water-based' ? 9 : 10;
+            break;
+          case 'porous':
+            coverageRate = paintType === 'water-based' ? 7 : 8;
+            break;
+          case 'metal':
+            coverageRate = paintType === 'water-based' ? 11 : 12;
+            break;
+          case 'fiberglass':
+            coverageRate = paintType === 'water-based' ? 10 : 11;
+            break;
+          default:
+            coverageRate = 10;
+        }
+
+        const theoreticalAmount = (area * coats) / coverageRate;
+        const wasteAmount = theoreticalAmount * wasteFactor;
+        const totalAmount = theoreticalAmount + wasteAmount;
+
+        const density = 1.3;
+        const theoreticalKg = theoreticalAmount * density;
+        const wasteKg = wasteAmount * density;
+        const totalKg = totalAmount * density;
+
+        // 保存计算结果
+        currentCalculationResult = {
+          area,
+          surfaceType,
+          coats,
+          paintType,
+          applicationMethod,
+          wasteFactor: wasteFactor * 100,
+          coverageRate,
+          theoreticalAmount,
+          theoreticalKg,
+          wasteAmount,
+          wasteKg,
+          totalAmount,
+          totalKg
+        };
+
+        displayResults(theoreticalKg, wasteKg, totalKg, totalAmount);
+
+        // 移动端切换到结果Tab
+        if (window.innerWidth < 768) {
+          showResultTab();
+        } else {
+          resultContent.scrollIntoView({ behavior: 'smooth' });
+        }
+      }
+      
+      // 显示计算结果
+      function displayResults(theoretical, waste, total, totalLiters) {
+        emptyState.classList.add('hidden');
+        resultContent.classList.remove('hidden');
+
+        document.getElementById('theoretical-result').textContent = theoretical.toFixed(2) + ' 公斤';
+        document.getElementById('waste-result').textContent = waste.toFixed(2) + ' 公斤';
+        document.getElementById('total-paint-result').textContent = total.toFixed(2) + ' 公斤';
+
+        const targetWidth = Math.min(total / 26 * 100, 100);
+        paintProgress.style.width = targetWidth + '%';
+
+        generateRecommendedPackages(totalLiters, total);
+      }
+
+      // 生成推荐购买规格
+      function generateRecommendedPackages(totalLiters, totalKg) {
+        const packages = [20, 18, 15, 10, 5, 2.5, 1];
+        const recommendedList = document.getElementById('recommended-packages');
+        recommendedList.innerHTML = '';
+
+        const packageCounts = {};
+        let remaining = totalLiters;
+
+        for (const pkg of packages) {
+          if (remaining <= 0) break;
+          const count = Math.ceil(remaining / pkg);
+          if (count > 0) {
+            packageCounts[pkg] = count;
+            remaining -= pkg * count;
+          }
+        }
+
+        if (remaining > 0) {
+          const minPkg = packages[packages.length - 1];
+          packageCounts[minPkg] = (packageCounts[minPkg] || 0) + 1;
+        }
+
+        let totalDisplayLiters = 0;
+        let totalDisplayKg = 0;
+
+        for (const [pkg, count] of Object.entries(packageCounts)) {
+          const pkgSize = parseFloat(pkg);
+          const pkgCount = parseInt(count);
+          const li = document.createElement('li');
+          li.className = 'flex justify-between items-center py-2 border-b border-gray-100 last:border-0 package-item';
+
+          const labelSpan = document.createElement('span');
+          labelSpan.className = 'flex items-center';
+          labelSpan.innerHTML = `<i class="fa fa-tint text-primary mr-2 flex-shrink-0"></i>${pkgSize}升装 (${(pkgSize * 1.3).toFixed(1)}公斤)`;
+
+          const valueSpan = document.createElement('span');
+          valueSpan.className = 'font-medium text-right';
+          const pkgTotalLiters = pkgSize * pkgCount;
+          const pkgTotalKg = pkgTotalLiters * 1.3;
+          valueSpan.textContent = `${pkgCount}桶 (${pkgTotalLiters.toFixed(1)}升/${pkgTotalKg.toFixed(1)}公斤)`;
+
+          li.appendChild(labelSpan);
+          li.appendChild(valueSpan);
+          recommendedList.appendChild(li);
+
+          totalDisplayLiters += pkgTotalLiters;
+          totalDisplayKg += pkgTotalKg;
+        }
+
+        const totalLi = document.createElement('li');
+        totalLi.className = 'flex justify-between items-center mt-3 pt-3 border-t-2 border-gray-300 font-semibold';
+
+        const totalLabelSpan = document.createElement('span');
+        totalLabelSpan.textContent = '总计';
+
+        const totalValueSpan = document.createElement('span');
+        totalValueSpan.className = 'text-primary text-right';
+        totalValueSpan.textContent = `${totalDisplayLiters.toFixed(1)}升 / ${totalDisplayKg.toFixed(1)}公斤`;
+
+        totalLi.appendChild(totalLabelSpan);
+        totalLi.appendChild(totalValueSpan);
+        recommendedList.appendChild(totalLi);
+      }
+
+      // 生成Word报告HTML（Word/WPS直接打开，格式参考粘接计算程序）
+      function buildWordHtml() {
+        const { area, surfaceType, coats, paintType, applicationMethod, wasteFactor, coverageRate, theoreticalAmount, theoreticalKg, wasteAmount, wasteKg, totalAmount, totalKg } = currentCalculationResult;
+        const surfaceTypeNames = { 'smooth': '光滑表面', 'normal': '普通表面', 'rough': '粗糙表面', 'porous': '多孔表面', 'metal': '金属表面', 'fiberglass': '玻璃钢表面' };
+        const paintTypeNames = { 'water-based': '水性漆', 'oil-based': '油性漆' };
+        const methodNames = { 'brush': '刷涂', 'roller': '滚涂', 'spray': '喷涂' };
+        const now = new Date();
+        const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+        return `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><title>轨道车油漆定额计算书</title><meta name=ProgId content=Word.Document><style>html,body,div,p,h1,h2,h3{margin:0;padding:0}body{font-family:"SimSun","宋体",serif;max-width:780px;margin:12px auto;padding:6px 18px;color:#222;line-height:1.35;font-size:13px}.title{text-align:center;font-size:20px;font-weight:bold;margin-bottom:3px}.meta{text-align:center;font-size:11px;color:#555;margin-bottom:2px;line-height:1.2}.signature{text-align:center;font-size:11px;color:#333;margin:5px 0 8px;letter-spacing:1px}h2{font-size:14px;border-bottom:2px solid #3b82f6;padding-bottom:2px;margin-top:8px;margin-bottom:3px;color:#1e3a8a;font-weight:bold}.param-row{display:grid;grid-template-columns:160px 1fr;padding:3px 10px;border-bottom:1px dashed #ddd}.param-label{color:#475569;font-weight:500}.calc-line{padding:3px 10px;background:#f8fafc;border-radius:3px;margin-bottom:3px;font-size:13px}.calc-total{padding:4px 10px;background:#dbeafe;border-radius:3px;font-weight:bold;font-size:13px;color:#1e40af;margin:4px 0}.conclusion-box{padding:6px 10px;background:#ecfdf5;border-left:4px solid #10b981;border-radius:4px;margin-top:8px;font-size:13px}.note{font-size:10px;color:#666;margin-top:10px;padding-top:6px;border-top:1px solid #ccc;line-height:1.3}@page{margin:1.5cm 1.5cm}</style></head><body><div class="title">轨道车油漆定额计算书</div><div class="meta">文件编号：YQJS-${dateStr.replace(/-/g,'')}</div><div class="signature">编制人：________　　审核人：________　　批准人：________</div><div class="meta">日期：${dateStr}</div><h2>一、输入参数</h2><div class="param-row"><div class="param-label">涂刷面积</div><div>${area} 平方米</div></div><div class="param-row"><div class="param-label">表面类型</div><div>${surfaceTypeNames[surfaceType]}</div></div><div class="param-row"><div class="param-label">涂刷层数</div><div>${coats} 层</div></div><div class="param-row"><div class="param-label">油漆类型</div><div>${paintTypeNames[paintType]}</div></div><div class="param-row"><div class="param-label">施工工艺</div><div>${methodNames[applicationMethod]}</div></div><div class="param-row"><div class="param-label">损耗系数</div><div>${wasteFactor.toFixed(1)}%</div></div><div class="param-row"><div class="param-label">覆盖率</div><div>${coverageRate} 平方米/升/层</div></div><h2>二、计算过程</h2><div class="calc-line">理论用量 = (${area} × ${coats}) ÷ ${coverageRate} = ${theoreticalAmount.toFixed(2)} 升 ≈ ${theoreticalKg.toFixed(2)} 公斤（密度按 1.3 kg/L 计）</div><div class="calc-line">损耗量 = ${theoreticalAmount.toFixed(2)} × ${(wasteFactor/100).toFixed(3)} = ${wasteAmount.toFixed(2)} 升 ≈ ${wasteKg.toFixed(2)} 公斤</div><div class="calc-total">总用量 = ${theoreticalAmount.toFixed(2)} + ${wasteAmount.toFixed(2)} = ${totalAmount.toFixed(2)} 升 ≈ ${totalKg.toFixed(2)} 公斤</div><h2>三、推荐购买规格</h2><div class="calc-line"><strong>总需购买：${totalAmount.toFixed(2)} 升 / ${totalKg.toFixed(2)} 公斤</strong></div><div class="calc-line" style="background:#fffbeb;border-left:3px solid #f59e0b">建议：由于施工损耗和可能的修补需求，建议实际购买量比计算结果多准备 10% 左右。</div><h2>四、结论与建议</h2><div class="conclusion-box">经计算，本次轨道车涂装所需油漆总用量为 ${totalAmount.toFixed(2)} 升（约 ${totalKg.toFixed(2)} 公斤），请按此数量准备油漆。</div><div class="note">本计算结果仅供参考，实际用量可能因施工方法、表面状况等因素有所不同。<br>程序作者：韩东　　联系方式：18640365119</div></body></html>`;
+      }
+
+      // 统一保存文件：优先弹系统对话框选位置，不支持则下载到默认目录
+      async function saveFile(blob, defaultName, pickerTypes, successMsg, fallbackMsg) {
+        try {
+          if (window.showSaveFilePicker) {
+            const handle = await window.showSaveFilePicker({ suggestedName: defaultName, types: pickerTypes });
+            const writable = await handle.createWritable();
+            await writable.write(blob);
+            await writable.close();
+            alert(successMsg);
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+        // 降级：直接下载
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = defaultName;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function() { document.body.removeChild(a); URL.revokeObjectURL(url); }, 300);
+        alert(fallbackMsg);
+      }
+
+      // 导出Word（.doc格式，Word/WPS直接打开，零依赖）
+      function exportToWord() {
+        if (!currentCalculationResult) { alert('请先完成计算！'); return; }
+        try {
+          const html = buildWordHtml();
+          const blob = new Blob(['\ufeff' + html], { type: 'application/msword;charset=utf-8' });
+          const defaultName = `油漆计算报告_${new Date().toISOString().slice(0,10)}.doc`;
+          saveFile(
+            blob,
+            defaultName,
+            [{ description: 'Word文档', accept: { 'application/msword': ['.doc'] } }],
+            `报告已成功生成！\n已保存到您选择的目录：${defaultName}`,
+            `报告已开始下载：${defaultName}\n（请用 Microsoft Word / WPS 打开）`
+          );
+        } catch (e) { alert(`生成Word报告失败：${e.message}`); console.error(e); }
+      }
+
+      // 生成PDF报告页HTML（含：顶部返回/打印按钮、干净页脚页码）
+      function buildPdfPageHtml() {
+        const { area, surfaceType, coats, paintType, applicationMethod, wasteFactor, coverageRate, theoreticalAmount, theoreticalKg, wasteAmount, wasteKg, totalAmount, totalKg } = currentCalculationResult;
+        const surfaceTypeNames = { 'smooth': '光滑表面', 'normal': '普通表面', 'rough': '粗糙表面', 'porous': '多孔表面', 'metal': '金属表面', 'fiberglass': '玻璃钢表面' };
+        const paintTypeNames = { 'water-based': '水性漆', 'oil-based': '油性漆' };
+        const methodNames = { 'brush': '刷涂', 'roller': '滚涂', 'spray': '喷涂' };
+        const now = new Date();
+        const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+        return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>轨道车油漆定额计算书</title><style>html,body,div,p,h1,h2,h3{margin:0;padding:0;box-sizing:border-box}body{font-family:"SimSun","宋体",serif;color:#222;line-height:1.4;font-size:13px;background:#fff}.toolbar{position:sticky;top:0;display:flex;gap:12px;padding:12px 16px;background:#3b82f6;color:#fff;box-shadow:0 2px 4px rgba(0,0,0,.1);z-index:100}.toolbar button{border:none;padding:8px 16px;border-radius:6px;font-size:14px;font-weight:bold;cursor:pointer}.toolbar button.back{background:#1e3a8a;color:#fff}.toolbar button.back:hover{opacity:.9}.toolbar button.primary{background:#10b981;color:#fff}.toolbar button.primary:hover{background:#059669}.report{max-width:780px;margin:20px auto;padding:8px 20px}.title{text-align:center;font-size:20px;font-weight:bold;margin-bottom:3px}.meta{text-align:center;font-size:11px;color:#555;margin-bottom:2px;line-height:1.3}.signature{text-align:center;font-size:12px;color:#333;margin:6px 0 8px;letter-spacing:1px}h2{font-size:15px;border-bottom:2px solid #3b82f6;padding-bottom:2px;margin-top:10px;margin-bottom:4px;color:#1e3a8a;font-weight:bold}.param-row{display:grid;grid-template-columns:170px 1fr;padding:4px 10px;border-bottom:1px dashed #ddd}.param-label{color:#475569;font-weight:500}.calc-line{padding:4px 10px;background:#f8fafc;border-radius:3px;margin-bottom:4px;font-size:13px}.calc-total{padding:5px 10px;background:#dbeafe;border-radius:3px;font-weight:bold;font-size:14px;color:#1e40af;margin:5px 0}.conclusion-box{padding:8px 12px;background:#ecfdf5;border-left:4px solid #10b981;border-radius:4px;margin-top:10px;font-size:14px;line-height:1.5}.note{font-size:11px;color:#666;margin-top:14px;padding-top:8px;border-top:1px solid #ccc;line-height:1.4}@media print{.toolbar{display:none!important}.report{max-width:100%;margin:0;padding:0}body{background:#fff}}@page{margin:1.5cm 1.5cm;size:A4;@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-center{content:counter(page) " / " counter(pages)}@bottom-right{content:""}}</style></head><body onkeydown="if(event.key==='Escape'){history.back();}"><div class="toolbar"><button class="back" onclick="window.history.back()">← 返回</button><button class="primary" onclick="window.print()">🖨️ 打印 / 导出PDF</button></div><div class="report"><div class="title">轨道车油漆定额计算书</div><div class="meta">文件编号：YQJS-${dateStr.replace(/-/g,'')}</div><div class="signature">编制人：________　　审核人：________　　批准人：________</div><h2>一、输入参数</h2><div class="param-row"><div class="param-label">涂刷面积</div><div>${area} 平方米</div></div><div class="param-row"><div class="param-label">表面类型</div><div>${surfaceTypeNames[surfaceType]}</div></div><div class="param-row"><div class="param-label">涂刷层数</div><div>${coats} 层</div></div><div class="param-row"><div class="param-label">油漆类型</div><div>${paintTypeNames[paintType]}</div></div><div class="param-row"><div class="param-label">施工工艺</div><div>${methodNames[applicationMethod]}</div></div><div class="param-row"><div class="param-label">损耗系数</div><div>${wasteFactor.toFixed(1)}%</div></div><div class="param-row"><div class="param-label">覆盖率</div><div>${coverageRate} 平方米/升/层</div></div><h2>二、计算过程</h2><div class="calc-line">理论用量 = (${area} × ${coats}) ÷ ${coverageRate} = ${theoreticalAmount.toFixed(2)} 升 ≈ ${theoreticalKg.toFixed(2)} 公斤（密度按 1.3 kg/L 计）</div><div class="calc-line">损耗量 = ${theoreticalAmount.toFixed(2)} × ${(wasteFactor/100).toFixed(3)} = ${wasteAmount.toFixed(2)} 升 ≈ ${wasteKg.toFixed(2)} 公斤</div><div class="calc-total">总用量 = ${theoreticalAmount.toFixed(2)} + ${wasteAmount.toFixed(2)} = ${totalAmount.toFixed(2)} 升 ≈ ${totalKg.toFixed(2)} 公斤</div><h2>三、推荐购买规格</h2><div class="calc-line"><strong>总需购买：${totalAmount.toFixed(2)} 升 / ${totalKg.toFixed(2)} 公斤</strong></div><div class="calc-line" style="background:#fffbeb;border-left:3px solid #f59e0b">建议：由于施工损耗和可能的修补需求，建议实际购买量比计算结果多准备 10% 左右。</div><h2>四、结论与建议</h2><div class="conclusion-box">经计算，本次轨道车涂装所需油漆总用量为 ${totalAmount.toFixed(2)} 升（约 ${totalKg.toFixed(2)} 公斤），请按此数量准备油漆。</div><div class="note">本计算结果仅供参考，实际用量可能因施工方法、表面状况等因素有所不同。<br>程序作者：韩东　　联系方式：18640365119</div></div></body></html>`;
+      }
+
+      // 导出PDF（替换当前页为报告，顶部有"←返回"和"打印/导出PDF"按钮）
+      function exportToPDF() {
+        if (!currentCalculationResult) { alert('请先完成计算！'); return; }
+        try {
+          const html = buildPdfPageHtml();
+          const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          window.location.href = url;
+        } catch (e) { alert(`生成PDF报告失败：${e.message}`); console.error(e); }
+      }
+    });
+  </script>
+</body>
+</html>
